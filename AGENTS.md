@@ -1,43 +1,41 @@
-# Cat Cart
+# 喵喵消消乐 · Meow Match
 
-iPhone portrait runner game. SpriteKit. One scene.
+iPhone portrait match-three puzzle, made for Rex's grandma (older, weak eyesight, slow reactions, reads Chinese). SwiftUI shell, SpriteKit board, SceneKit cat. The repo and bundle are still called Cat Cart, after the runner game this replaced.
 
-Before you change look, feel, art, or mechanics, read `docs/prd.md`. That file is the product. Code follows it.
+Before you change look, feel, mechanics, or difficulty, read `docs/prd.md`. That file is the product. Its "Rules that make it hers" (nothing timed, never stuck, tap to swap, hints, big and clear, spoken praise) are locked; if a request fights them, ask.
 
-If a request fights the PRD, ask. Do not silently replace a locked call (the cat, the La Croix cart, coyotes you jump, wet food, cat-tree trains, four worlds at ~10s).
+## Code map
 
-Spare art lives in `art/options`. Rex deletes what he does not want. Live defaults are the imagesets in `CatCart/Assets.xcassets`.
+All game code is in `CatCart/Game/`:
 
-Plans for multi-step work live in `docs/plans/`. Read `docs/plans/3d-world.md` before touching the scene, camera, worlds, or art pipeline. It tracks the move to a 3D world.
+- `Board.swift`: the puzzle rules, no drawing. A swap returns waves (clears, specials made, falls, spawns) for the scene to animate.
+- `Levels.swift`: the hand-made first twelve levels and the generator after them.
+- `BoardScene.swift`: the play screen in SpriteKit: scenery, HUD, board, input, animation, hints, the win fireworks.
+- `CatStage.swift`: the 3D cat on her cushion and her reactions.
+- `GameController.swift` and `Screens.swift`: screen flow and the SwiftUI home screen and cards.
+- `PieceArt.swift`, `Backdrop.swift`, `Label.swift`: all art and text drawn in code.
+- `Sound.swift`: synthesized sounds and music, and the spoken praise.
+- `Store.swift`: saved progress and settings, `tr()` for the three languages, and `Dev` test switches.
 
-Read `docs/plans/difficulty.md` before changing speed, jump tuning, or obstacle mixes. It explains the difficulty ramp and the fairness rule.
+## Difficulty
 
-Read `docs/plans/challenge.md` before changing obstacle mixes, crashes, stumbles, the score, or speed. It has the fairness rule that replaced "every lane survivable" and tracks the work to make runs a real challenge.
+After changing `Board.swift` or `Levels.swift`, run the level bot and keep the win rates in `docs/prd.md` (rule 8):
 
-Read `docs/plans/pacing-and-trees.md` before changing the difficulty ramp, cat trees, ramps, or the death panel. It tracks making runs hard sooner, tall trees and ramps, and the pause after dying.
+    mkdir -p /tmp/sim && cp scripts/sim_levels.swift /tmp/sim/main.swift
+    swiftc -O CatCart/Game/Board.swift CatCart/Game/Levels.swift /tmp/sim/main.swift -o /tmp/sim/sim && /tmp/sim/sim 1 60 80
 
-Read `docs/plans/duck.md` before changing ducking or the low things you duck under. It has the heights that make the duck fair.
+## Testing in the simulator
 
-Read `docs/plans/camera.md` before changing the run camera, its framing, or the sky. It explains why the cat blocks the road ahead in a jump and tracks the fix.
-
-Read `docs/plans/performance.md` before adding models, effects, or anything spawned mid-run. It says what must be built up front and how to measure hitches with `CATCART_PERF=1`.
-
-Read `docs/plans/power-ups.md` before changing power-ups, where food spawns, or flying. It has the rules for the Fizz Rocket, Can Magnet, Pounce Springs, and Nine Lives.
-
-Read `docs/plans/characters-and-carts.md` before changing the cat or cart picker, adding a cat or a cart, or changing anything all the cats or carts share (her parts, the box size, the seat height).
+Set these in the environment or with `xcrun simctl spawn <udid> defaults write com.rexchao.catcart <KEY> ...`: `CATCART_PLAY` (bool, skip the home screen), `CATCART_LEVEL` (int, start level), `CATCART_AUTOPLAY` (bool, the game plays its own hinted moves), `CATCART_MOVES` (int, override the move count, to reach the out-of-moves card). Delete them afterwards, or the phone keeps starting there.
 
 ## Kitten asset
 
-The kitten's source is `art/models/kitten/cat.blend`, built by `scripts/blender/make_kitten_v4.py`. After changing her, run `scripts/build_kitten.sh`, then `swift scripts/check_game_art.swift`. Her fur is shell fur built into `cat_kitten.scn` by `scripts/build_kitten.swift`; `docs/plans/kitten-blender-study.md` explains it. Changing her size means rechecking the duck heights in `docs/plans/duck.md`.
+The kitten's source is `art/models/kitten/cat.blend`, built by `scripts/blender/make_kitten_v4.py`. After changing her, run `scripts/build_kitten.sh`, then `swift scripts/check_game_art.swift`. Her fur is shell fur built into `cat_kitten.scn` by `scripts/build_kitten.swift`; `docs/plans/kitten-blender-study.md` explains it. `CatStage.swift` needs her parts named `head`, `earL`, `earR`, `eyeL`, `eyeR`, `tail`, `tailTip`.
 
-The other cats come from the same script with `--breed` (settings in `BREEDS` at its top). Their sources are `art/models/cats/BREED.blend`; `scripts/build_kitten.sh BREED` builds `CatCart/Models/cat_BREED.scn`. Changing the script's shared shape means rebuilding all of them.
+The other cats come from the same script with `--breed` (settings in `BREEDS` at its top). Their sources are `art/models/cats/BREED.blend`; `scripts/build_kitten.sh BREED` builds `CatCart/Models/cat_BREED.scn`. Changing the script's shared shape means rebuilding all of them. Spare kitten studies live in `art/options`.
 
-## Food and coyote assets
-
-The editable sources are `art/models/food/wet-food.blend` and `art/models/coyote/coyote.blend`. The coyote file is generated by `scripts/blender/make_coyote_v2.py` (edit the script, rerun it; `docs/plans/coyote-blender-model.md` has the details). After editing either, run `scripts/build_art.sh`, then `swift scripts/check_game_art.swift` and `scripts/e2e_visual.sh`. The export strips the studio and strand fur and adds the coyote gallop (`gallop()` in `scripts/blender/export_game_pickup.py`). It never saves over the Blender sources. Without Blender.app, `build_art.sh` and `scripts/blender/run_bpy.py` use the pip `bpy` module; `scripts/blender/preview_game_export.py` renders an export's JSON posed mid-stride where there is no Mac to run the SceneKit check.
-
-Xcode builds use the committed `CatCart/Models/wet_food.scn` and `coyote_run.scn`; Blender is not needed for a normal app build.
+Xcode builds use the committed `.scn` files; Blender is not needed for a normal build. The app icon is rendered from her model by `swift scripts/make_icon.swift`.
 
 ## Building without a Mac
 
-`.github/workflows/mac-build.yml` builds the app on a GitHub Mac for every push to a `claude/**` branch, plays it in the iPhone simulator, and commits screenshots (home, all four worlds, a frozen jump, lane change, duck, bottle, rocket, crash) plus model previews to `ci-shots/`, and any compile errors to `ci-shots/build-errors.txt`. If a Blender source or export script is newer than its built `.scn`, it re-exports the models first with the `bpy` Python module (`scripts/blender/run_bpy.py`) and commits them.
+`.github/workflows/mac-build.yml` builds the app on a GitHub Mac for every push to a `claude/**` branch, plays it in the iPhone simulator, and commits screenshots (home, a level start, autoplay mid-level, the win card, the out-of-moves card, each season) to `ci-shots/`, and any compile errors to `ci-shots/build-errors.txt`. If a Blender source or export script is newer than its built `.scn`, it re-exports the cats first with the `bpy` Python module.

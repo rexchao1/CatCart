@@ -1,9 +1,9 @@
-# Builds Cat Cart on a Mac, plays it in the iPhone simulator, and commits
+# Builds Meow Match (the Cat Cart repo) on a Mac, plays it in the iPhone simulator, and commits
 # screenshots to ci-shots/ on the same branch, so changes made on a machine
 # without Xcode can be compiled and looked at.
 #
 # Put [art] in a commit message (or run it by hand with art = true) to also
-# re-export the kitten, coyote, and food from their Blender sources first,
+# re-export the cats from their Blender sources first,
 # with the bpy Python module instead of Blender.app, and commit the new .scn files.
 name: Mac build and screenshots
 
@@ -38,8 +38,8 @@ jobs:
 
       - name: Re-export models whose sources changed since they were built
         run: |
-          src=$(git log -1 --format=%ct -- art/models scripts/blender/export_kitten.py scripts/blender/export_game_pickup.py scripts/build_kitten.swift scripts/build_game_pickup.swift)
-          built=$(git log -1 --format=%ct -- CatCart/Models/cat_kitten.scn CatCart/Models/coyote_run.scn CatCart/Models/wet_food.scn 'CatCart/Models/cat_*.scn')
+          src=$(git log -1 --format=%ct -- art/models scripts/blender/export_kitten.py scripts/build_kitten.swift)
+          built=$(git log -1 --format=%ct -- 'CatCart/Models/cat_*.scn')
           echo "sources $src, built $built"
           if [ "$src" -gt "$built" ] || [ "$ART_ASKED" = "true" ]; then echo "ART=true" >> "$GITHUB_ENV"; else echo "ART=false" >> "$GITHUB_ENV"; fi
 
@@ -72,18 +72,13 @@ jobs:
             $RUN "$blend" scripts/blender/export_kitten.py -- "$WORK/$breed"
             "$WORK/build_kitten" "$WORK/$breed/kitten.json" "CatCart/Models/cat_$breed.scn"
           done
-          swiftc -O scripts/build_game_pickup.swift -o "$WORK/build_game_pickup"
-          $RUN art/models/coyote/coyote.blend scripts/blender/export_game_pickup.py -- coyote "$WORK/coyote.json"
-          "$WORK/build_game_pickup" "$WORK/coyote.json" CatCart/Models/coyote_run.scn
-          $RUN art/models/food/wet-food.blend scripts/blender/export_game_pickup.py -- food "$WORK/food.json"
-          "$WORK/build_game_pickup" "$WORK/food.json" CatCart/Models/wet_food.scn
           ls -la CatCart/Models
 
       - name: Art checks and model previews
         continue-on-error: true
         run: |
           mkdir -p shots/art
-          swift scripts/check_game_art.swift shots/art || echo "check_game_art failed"
+          swift scripts/check_game_art.swift || echo "check_game_art failed"
           swiftc -O -o /tmp/preview_kitten scripts/preview_kitten.swift && /tmp/preview_kitten shots/art || echo "preview_kitten failed"
 
       - name: Build the app
@@ -120,22 +115,14 @@ jobs:
             local i=0
             for w in "${waits[@]}"; do sleep "$w"; i=$((i+1)); shot "${name}_$i"; done
           }
-          RUNENV=(SIMCTL_CHILD_CATCART_AUTO_RUN=1 SIMCTL_CHILD_CATCART_GOD=1 SIMCTL_CHILD_CATCART_PILOT=1 SIMCTL_CHILD_CATCART_FREEZE=9)
           # Warm-up launch: the first launch compiles shaders and is slow.
-          go warmup 8 -- "${RUNENV[@]}"
-          go home 9 2 -- SIMCTL_CHILD_CATCART_X=1
-          go city 1.5 1 1 2 3 -- "${RUNENV[@]}"
-          for w in jungle house farm; do go "$w" 3 3 -- "${RUNENV[@]}" SIMCTL_CHILD_CATCART_WORLD=$w; done
-          # Frozen moments: a jump on the way up, at the top, a lane change, a duck.
-          go jumpup 16 -- "${RUNENV[@]}" SIMCTL_CHILD_CATCART_SWIPES="8:up,8.12:freeze"
-          go jumptop 16 -- "${RUNENV[@]}" SIMCTL_CHILD_CATCART_SWIPES="8:up,8.33:freeze"
-          go landing 16 -- "${RUNENV[@]}" SIMCTL_CHILD_CATCART_SWIPES="8:up,8.72:freeze"
-          go lane 16 -- "${RUNENV[@]}" SIMCTL_CHILD_CATCART_SWIPES="8:left,8.1:freeze"
-          go duck 16 -- "${RUNENV[@]}" SIMCTL_CHILD_CATCART_SWIPES="8:down,8.15:freeze"
-          go bottle 17 -- "${RUNENV[@]}" SIMCTL_CHILD_CATCART_SWIPES="8:stumble,9:freeze"
-          go rocket 18 -- "${RUNENV[@]}" SIMCTL_CHILD_CATCART_SWIPES="7:rocket,10:freeze"
-          go hard 3 3 -- "${RUNENV[@]}" SIMCTL_CHILD_CATCART_TIME=40
-          go crash 12 -- SIMCTL_CHILD_CATCART_AUTO_RUN=1 SIMCTL_CHILD_CATCART_SWIPES="3:stumble,3.4:stumble"
+          go warmup 8 --
+          go home 6 -- SIMCTL_CHILD_CATCART_LEVEL=1
+          go start 3 -- SIMCTL_CHILD_CATCART_PLAY=1 SIMCTL_CHILD_CATCART_LEVEL=1
+          go play 8 6 -- SIMCTL_CHILD_CATCART_PLAY=1 SIMCTL_CHILD_CATCART_LEVEL=3 SIMCTL_CHILD_CATCART_AUTOPLAY=1
+          go win 40 -- SIMCTL_CHILD_CATCART_PLAY=1 SIMCTL_CHILD_CATCART_LEVEL=1 SIMCTL_CHILD_CATCART_AUTOPLAY=1
+          go outofmoves 12 -- SIMCTL_CHILD_CATCART_PLAY=1 SIMCTL_CHILD_CATCART_LEVEL=6 SIMCTL_CHILD_CATCART_AUTOPLAY=1 SIMCTL_CHILD_CATCART_MOVES=2
+          for n in 5 7 12 21 31; do go "level$n" 5 -- SIMCTL_CHILD_CATCART_PLAY=1 SIMCTL_CHILD_CATCART_LEVEL=$n; done
           ls "$OUT"
 
       - name: Commit screenshots (and re-exported models)
